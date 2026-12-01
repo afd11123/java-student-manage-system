@@ -1,0 +1,57 @@
+# ============================================================
+#  docker-compose：应用 + MySQL 8 一键启动
+#  用法：
+#    copy .env.example .env      # 第一次先复制，按需改密码
+#    mvn clean package           # 产出 target/score-management.war
+#    docker compose up -d        # 启动
+#    docker compose logs -f app  # 看应用日志
+#    docker compose down -v      # 停止并删除数据卷
+# ============================================================
+services:
+
+  # ---------- MySQL 8 ----------
+  mysql:
+    image: mysql:8.0
+    container_name: score-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
+      MYSQL_DATABASE: ${DB_NAME:-score_management}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+08:00
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      # 首次启动自动执行建表脚本（MySQL 镜像会按文件名顺序执行 /docker-entrypoint-initdb.d 下的 .sql）
+      - ./sql/score_management.sql:/docker-entrypoint-initdb.d/01-score_management.sql:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-123456}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ---------- 应用（Tomcat 9 + WAR）----------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: score-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${DB_NAME:-score_management}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-123456}
+      TZ: Asia/Shanghai
+    ports:
+      - "${TOMCAT_PORT:-8080}:8080"
+
+volumes:
+  mysql-data:

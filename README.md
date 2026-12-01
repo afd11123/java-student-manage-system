@@ -6,6 +6,16 @@
 
 项目地址：<https://github.com/afd11123/java-student-manage-system>
 
+## 部署入口
+
+完整部署手册见 **[DEPLOY.md](DEPLOY.md)**：环境前提 → 数据库初始化 → 配置修改 → 构建 → 部署到 Tomcat 9 → 访问验证 → 部署加固 → 7 类故障排查。
+
+## 配对部署验证
+
+本项目已由搭档 **【搭档姓名】** 在 **Windows 11 + JDK 8 + Tomcat 9 + MySQL 8** 环境中独立部署成功，
+依据本仓库的 `DEPLOY.md` 从 `git clone` 开始完成，未修改源码。
+搭档仓库：<https://github.com/dequan0917/333>（实验六、实验七双向部署记录）。
+
 ---
 
 ## 一分钟了解怎么部署
