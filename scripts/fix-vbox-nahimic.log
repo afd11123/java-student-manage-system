@@ -1,0 +1,52 @@
+﻿**********************
+Windows PowerShell 脚本开始
+开始时间: 20261110142804
+用户名: DESKTOP-PUVEB8V\刘明雄
+RunAs 用户: DESKTOP-PUVEB8V\刘明雄
+配置名称: 
+计算机: DESKTOP-PUVEB8V (Microsoft Windows NT 10.0.26200.0)
+主机应用程序: powershell -NoProfile -ExecutionPolicy Bypass -File D:\桌面\javaEE\scripts\fix-vbox-nahimic.ps1
+进程 ID: 20616
+PSVersion: 5.1.26100.9444
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9444
+BuildVersion: 10.0.26100.9444
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+============================================================
+ 修复 VirtualBox / Nahimic 冲突    2026-11-10 14:28:04
+ 当前身份: DESKTOP-PUVEB8V\刘明雄
+ 管理员权限: True
+ 完整性级别: Mandatory Label\High Mandatory Level 标签   S-1-16-12288
+============================================================
+
+[1/4] 处理 NahimicService 服务
+      当前: Running / Automatic
+      之后: Stopped / Disabled
+
+[2/4] 结束 A-Volute / Nahimic 残留进程
+      结束 Nahimic3 (PID 12172)
+
+[3/4] 禁用 Nahimic 相关计划任务
+      禁用: \NahimicTask32
+      禁用: \NahimicTask64
+
+[4/4] 让 VirtualBox 不再加载那个 DLL
+      改名成功：C:\ProgramData\A-Volute -> C:\ProgramData\A-Volute.disabled
+
+============================================================
+ 结果校验
+============================================================
+ NahimicService : Stopped / Disabled
+ A-Volute 目录存在          : False
+ A-Volute.disabled 目录存在 : True
+
+ >>> 成功。请【重启电脑】，然后启动 Ubuntu 虚拟机。
+
+ 日志已保存到: D:\桌面\javaEE\scripts\fix-vbox-nahimic.log
+============================================================
+
+按任意键关闭...
