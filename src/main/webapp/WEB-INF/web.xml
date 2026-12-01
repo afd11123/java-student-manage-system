@@ -85,6 +85,25 @@
         <url-pattern>/student/score</url-pattern>
     </servlet-mapping>
 
+    <!--
+      环境自检 / 部署健康检查：一个 Servlet 两个地址
+        /hello  —— 实验一要求的 Servlet：返回服务器时间、回显参数、打生命周期日志
+        /health —— 部署后的一键自检页：额外检查数据库连通性
+    -->
+    <servlet>
+        <servlet-name>StatusServlet</servlet-name>
+        <servlet-class>com.score.servlet.StatusServlet</servlet-class>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>StatusServlet</servlet-name>
+        <url-pattern>/hello</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>StatusServlet</servlet-name>
+        <url-pattern>/health</url-pattern>
+    </servlet-mapping>
+
     <!-- ==========================================================
          三、Session 与欢迎页
          ========================================================== -->

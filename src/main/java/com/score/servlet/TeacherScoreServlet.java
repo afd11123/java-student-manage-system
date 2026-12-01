@@ -6,6 +6,7 @@ import com.score.entity.Score;
 import com.score.entity.SubjectStat;
 import com.score.entity.User;
 import com.score.filter.AuthFilter;
+import com.score.service.ScoreService;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
@@ -17,9 +18,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 教师端成绩管理 Servlet，映射路径 /teacher/score。
@@ -46,6 +45,9 @@ public class TeacherScoreServlet extends HttpServlet {
 
     /** 用户数据访问对象（新增成绩时要查学生下拉列表） */
     private final UserDao userDao = new UserDao();
+
+    /** 业务逻辑层：统计与业务规则校验都交给它，Servlet 只做参数搬运 */
+    private final ScoreService scoreService = new ScoreService();
 
     /** 教师端唯一视图 */
     private static final String VIEW = "/teacherIndex.jsp";
@@ -109,8 +111,8 @@ public class TeacherScoreServlet extends HttpServlet {
         try {
             // 1. 查全部成绩明细（SQL 里没有任何聚合函数）
             List<Score> scores = scoreDao.findAll();
-            // 2. 用 Java 计算按科目的平均分、及格率
-            List<SubjectStat> stats = buildStats(scores);
+            // 2. 用 Java 计算按科目的平均分、及格率（逻辑在 ScoreService）
+            List<SubjectStat> stats = scoreService.buildSubjectStats(scores);
 
             req.setAttribute("scores", scores);
             req.setAttribute("stats", stats);
@@ -118,7 +120,7 @@ public class TeacherScoreServlet extends HttpServlet {
             req.setAttribute("students", userDao.findAllStudents());
             // 4. 汇总数字，给页面顶部的卡片用
             req.setAttribute("totalCount", scores.size());
-            req.setAttribute("passTotal", countPass(scores));
+            req.setAttribute("passTotal", scoreService.countPass(scores));
 
             req.getRequestDispatcher(VIEW).forward(req, resp);
         } catch (SQLException e) {
@@ -188,10 +190,10 @@ public class TeacherScoreServlet extends HttpServlet {
             }
         }
 
-        if (subject.isEmpty()) {
-            errors.add("科目名称不能为空。");
-        } else if (subject.length() > 100) {
-            errors.add("科目名称不能超过 100 个字符。");
+        // 科目规则（非空、长度上限）由 ScoreService 统一判断，Servlet 不重复实现
+        String subjectError = scoreService.checkSubject(subject);
+        if (subjectError != null) {
+            errors.add(subjectError);
         }
 
         Double scoreValue = null;
@@ -200,9 +202,11 @@ public class TeacherScoreServlet extends HttpServlet {
         } else {
             try {
                 scoreValue = Double.valueOf(scoreText);
-                // 重点：分数必须 0~100，前端有 min/max，后端必须再校验一次
-                if (scoreValue < 0 || scoreValue > 100) {
-                    errors.add("分数必须在 0 ~ 100 之间，当前输入为 " + scoreText + "。");
+                // 重点：分数必须 0~100。规则只定义在 ScoreService 一处，
+                // 前端 min/max 只是体验优化，后端必须独立校验（前端可被绕过）
+                String rangeError = scoreService.checkScoreRange(scoreValue);
+                if (rangeError != null) {
+                    errors.add(rangeError);
                     scoreValue = null;
                 }
             } catch (NumberFormatException e) {
@@ -285,81 +289,6 @@ public class TeacherScoreServlet extends HttpServlet {
             flash(req, "danger", "删除失败：" + e.getMessage());
         }
         resp.sendRedirect(req.getContextPath() + LIST_URL);
-    }
-
-    /**
-     * 按科目分组统计：人数、平均分、及格人数、及格率、最高分、最低分。
-     * <p>
-     * 这里是<b>题目要求的核心</b>：不用 SQL 的 AVG/COUNT，全部在 Java 里 for 循环算。
-     * 好处是逻辑可读、可单测；数据量大时才应该考虑交给数据库。
-     * </p>
-     *
-     * @param scores 全部成绩明细
-     * @return 每个科目一条统计结果，顺序与明细中科目首次出现的顺序一致
-     */
-    private List<SubjectStat> buildStats(List<Score> scores) {
-        // LinkedHashMap 保证统计表格的行顺序稳定，不会每次刷新都变
-        Map<String, List<Score>> grouped = new LinkedHashMap<>();
-        for (Score score : scores) {
-            String subject = score.getSubject() == null ? "未命名科目" : score.getSubject();
-            List<Score> bucket = grouped.get(subject);
-            if (bucket == null) {
-                bucket = new ArrayList<>();
-                grouped.put(subject, bucket);
-            }
-            bucket.add(score);
-        }
-
-        List<SubjectStat> stats = new ArrayList<>();
-        for (Map.Entry<String, List<Score>> entry : grouped.entrySet()) {
-            List<Score> bucket = entry.getValue();
-            int count = bucket.size();      // 参考人数
-            double sum = 0;                 // 总分
-            int passCount = 0;              // 及格人数
-            double max = Double.NEGATIVE_INFINITY;
-            double min = Double.POSITIVE_INFINITY;
-
-            for (Score score : bucket) {
-                double value = score.getScore();
-                sum += value;                                   // 累加总分
-                if (value >= Score.PASS_LINE) {                 // 60 分及格
-                    passCount++;
-                }
-                if (value > max) {
-                    max = value;
-                }
-                if (value < min) {
-                    min = value;
-                }
-            }
-
-            SubjectStat stat = new SubjectStat();
-            stat.setSubject(entry.getKey());
-            stat.setCount(count);
-            stat.setAverage(round(sum / count));                      // 平均分 = 总分 / 人数
-            stat.setPassCount(passCount);
-            stat.setPassRate(round(passCount * 100.0 / count));       // 及格率 = 及格人数 / 人数 × 100
-            stat.setMaxScore(max);
-            stat.setMinScore(min);
-            stats.add(stat);
-        }
-        return stats;
-    }
-
-    /**
-     * 统计及格条数。
-     *
-     * @param scores 成绩列表
-     * @return 及格数
-     */
-    private int countPass(List<Score> scores) {
-        int pass = 0;
-        for (Score score : scores) {
-            if (score.getScore() >= Score.PASS_LINE) {
-                pass++;
-            }
-        }
-        return pass;
     }
 
     /**

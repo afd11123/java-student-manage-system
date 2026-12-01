@@ -90,6 +90,25 @@ public final class DBUtil {
                     + "以及 WEB-INF/lib 下是否存在该驱动 jar。", e);
         }
 
+        // ============================================================
+        // 部署加固点：允许用环境变量覆盖配置文件里的值
+        // 优先级：环境变量 > db.properties
+        // 好处：Docker / 云服务器部署时不用改打进 WAR 里的配置文件，
+        //      也让数据库密码不必写进代码仓库。
+        // ============================================================
+        String envUrl = System.getenv("DB_URL");
+        String envUser = System.getenv("DB_USERNAME");
+        String envPassword = System.getenv("DB_PASSWORD");
+        if (envUrl != null && !envUrl.trim().isEmpty()) {
+            url = envUrl.trim();
+        }
+        if (envUser != null && !envUser.trim().isEmpty()) {
+            username = envUser.trim();
+        }
+        if (envPassword != null) {
+            password = envPassword;
+        }
+
         initialized = true;
     }
 

@@ -105,6 +105,11 @@ public class AuthFilter implements Filter {
         if ("/login.jsp".equals(path) || "/login".equals(path) || "/error.jsp".equals(path)) {
             return true;
         }
+        // 环境自检 / 部署健康检查：部署后要能在不登录的情况下访问，
+        // 用于验证"服务是否起来、数据库是否连得上"，所以必须放行
+        if ("/hello".equals(path) || "/health".equals(path)) {
+            return true;
+        }
         // 静态资源：样式、脚本、图片，不拦（否则登录页没有样式）
         return path.startsWith("/css/")
                 || path.startsWith("/js/")
@@ -123,6 +128,9 @@ public class AuthFilter implements Filter {
             throws ServletException, IOException {
         // 403 Forbidden：服务器理解请求但拒绝执行，比 404 更准确地表达"越权"
         resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        // forward 到错误页时容器不会写入 javax.servlet.error.status_code，
+        // 这里显式传 errorCode，让错误页显示 403 而不是默认的 500
+        req.setAttribute("errorCode", HttpServletResponse.SC_FORBIDDEN);
         req.setAttribute("errorMessage", message);
         req.setAttribute("errorHint", "如果你认为这是误判，请退出后使用正确的账号重新登录。");
         req.getRequestDispatcher("/error.jsp").forward(req, resp);

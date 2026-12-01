@@ -121,7 +121,7 @@
     <section class="section">
         <h2>
             <c:choose>
-                <c:when test="${empty f}">新增成绩</c:when>
+                <c:when test="${empty f.id}">新增成绩</c:when>
                 <c:otherwise>修改成绩（编号 ${f.id}）</c:otherwise>
             </c:choose>
         </h2>
@@ -167,11 +167,11 @@
                 <div class="field field-actions">
                     <button type="submit" class="btn btn-primary">
                         <c:choose>
-                            <c:when test="${empty f}">新增成绩</c:when>
+                            <c:when test="${empty f.id}">新增成绩</c:when>
                             <c:otherwise>保存修改</c:otherwise>
                         </c:choose>
                     </button>
-                    <c:if test="${not empty f}">
+                    <c:if test="${not empty f.id}">
                         <a class="btn" href="${ctx}/teacher/score?action=list">取消编辑</a>
                     </c:if>
                 </div>

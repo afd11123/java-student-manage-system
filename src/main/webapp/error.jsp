@@ -17,8 +17,10 @@
 <c:set var="containerMessage" value="${requestScope['javax.servlet.error.message']}" />
 <%-- 业务代码主动放入的错误信息 --%>
 <%-- requestScope.errorMessage 和 errorHint 由 Servlet / Filter 设置 --%>
+<%-- 业务侧显式指定的状态码（如过滤器判定越权时传 403），优先于容器提供的 --%>
+<c:set var="bizCode" value="${requestScope.errorCode}" />
 
-<c:set var="displayCode" value="${empty statusCode ? '500' : statusCode}" />
+<c:set var="displayCode" value="${not empty bizCode ? bizCode : (empty statusCode ? '500' : statusCode)}" />
 
 <!DOCTYPE html>
 <html lang="zh-CN">
